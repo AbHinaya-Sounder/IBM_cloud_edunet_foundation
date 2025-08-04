@@ -1,0 +1,174 @@
+# Smart AI Nutrition Assistant - GitHub Repository Structure
+
+This document outlines all the content you should include in your GitHub repository for your Smart AI Nutrition Assistant project.
+
+---
+
+## Root Directory
+
+### `README.md`
+```markdown
+# Smart AI Nutrition Assistant
+
+This is a generative AI-powered virtual nutrition assistant built using IBM Watson Assistant and IBM Granite. It provides real-time, personalized meal recommendations based on user preferences, allergies, and health goals.
+
+## Features
+- Chatbot interface for interactive conversations
+- Meal plan generation using IBM Granite LLM
+- Custom food swap suggestions
+- Voice/text/image support
+
+## Setup Instructions
+1. Clone this repo
+2. Install dependencies: `pip install -r requirements.txt`
+3. Set up IBM credentials in `ibm_credentials.json`
+4. Run Flask backend: `python backend/app.py`
+5. Open `frontend/index.html` in browser
+```
+
+### `LICENSE`
+```text
+MIT License
+```
+
+### `requirements.txt`
+```text
+flask
+ibm-watson
+requests
+python-dotenv
+```
+
+### `.gitignore`
+```text
+__pycache__/
+.env
+ibm_credentials.json
+.DS_Store
+.idea/
+.vscode/
+```
+
+---
+
+## Backend Directory - `backend/`
+
+### `app.py`
+```python
+from flask import Flask, request, jsonify
+from watson_assistant import get_watson_response
+from granite_llm import get_meal_plan
+
+app = Flask(__name__)
+
+@app.route('/chat', methods=['POST'])
+def chat():
+    user_msg = request.json.get('message')
+    watson_reply = get_watson_response(user_msg)
+    meal_suggestion = get_meal_plan(user_msg)
+    return jsonify({"watson_reply": watson_reply, "meal_suggestion": meal_suggestion})
+
+if __name__ == '__main__':
+    app.run(debug=True)
+```
+
+### `watson_assistant.py`
+```python
+from ibm_watson import AssistantV2
+from ibm_cloud_sdk_core.authenticators import IAMAuthenticator
+import json
+
+with open("ibm_credentials.json") as f:
+    creds = json.load(f)
+
+authenticator = IAMAuthenticator(creds["watson_api_key"])
+assistant = AssistantV2(
+    version='2021-06-14',
+    authenticator=authenticator
+)
+assistant.set_service_url(creds["watson_url"])
+
+session_id = assistant.create_session(assistant_id=creds["assistant_id"]).get_result()["session_id"]
+
+def get_watson_response(message):
+    response = assistant.message(
+        assistant_id=creds["assistant_id"],
+        session_id=session_id,
+        input={'message_type': 'text', 'text': message}
+    ).get_result()
+    return response['output']['generic'][0]['text']
+```
+
+### `granite_llm.py`
+```python
+def get_meal_plan(prompt):
+    # Simulated response
+    return "Here's your meal plan based on your preferences and health goals."
+```
+
+### `ibm_credentials.json`
+```json
+{
+  "watson_api_key": "your-api-key",
+  "watson_url": "your-watson-url",
+  "assistant_id": "your-assistant-id"
+}
+```
+
+---
+
+## Frontend Directory - `frontend/`
+
+### `index.html`
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Nutrition AI Assistant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="chatbox">
+    <h2>Talk to our AI Nutritionist</h2>
+    <div id="messages"></div>
+    <input type="text" id="userInput" placeholder="Type a message">
+    <button onclick="sendMessage()">Send</button>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
+```
+
+### `style.css`
+```css
+body {
+  font-family: Arial;
+  background-color: #f4f4f4;
+}
+#chatbox {
+  width: 500px;
+  margin: auto;
+  padding: 20px;
+  background: white;
+  box-shadow: 0 0 10px rgba(0,0,0,0.1);
+}
+```
+
+### `script.js`
+```javascript
+function sendMessage() {
+  const input = document.getElementById("userInput").value;
+  fetch('/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: input })
+  })
+    .then(res => res.json())
+    .then(data => {
+      const msgBox = document.getElementById("messages");
+      msgBox.innerHTML += `<p><strong>You:</strong> ${input}</p>`;
+      msgBox.innerHTML += `<p><strong>AI:</strong> ${data.watson_reply}</p>`;
+      msgBox.innerHTML += `<p><em>${data.meal_suggestion}</em></p>`;
+    });
+}
